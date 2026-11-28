@@ -63,6 +63,13 @@ rate-limit:
     client-per-minute: 12
     global-burst: 30
     global-per-minute: 60
+  # 장소 AI 요약. 상세 화면을 열 때마다 한 번 부른다. 근거는 docs/recommendation-v2/PLACE_SUMMARY.md
+  summary:
+    enabled: true
+    client-burst: 10
+    client-per-minute: 10
+    global-burst: 30
+    global-per-minute: 60
 
 # CORS - 이 주소의 프론트엔드에서 오는 요청을 허용한다
 cors:
