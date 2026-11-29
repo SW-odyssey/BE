@@ -86,4 +86,59 @@ class V2PlaceSummaryServiceTest {
 		// when & then
 		assertThat(service.summary(7, Language.JA).summary()).isEqualTo("을지갈매기は焼肉の店です。");
 	}
+
+	@Test
+	@DisplayName("영어 요청에 영어 약어만 섞인 한국어 요약 → 요약 없음")
+	void dropsKoreanSummaryForEnglish() {
+		// given
+		given(repository.findActiveById(7)).willReturn(Optional.of(PLACE));
+		given(gemini.summarize(PLACE, Language.EN)).willReturn(generated("을지갈매기는 BBQ 전문점입니다."));
+
+		// when & then
+		assertThat(service.summary(7, Language.EN)).isEqualTo(V2PlaceSummaryResponse.none());
+	}
+
+	@Test
+	@DisplayName("중국어 요청에 가나가 섞인 일본어 요약 → 요약 없음")
+	void dropsJapaneseSummaryForChinese() {
+		// given
+		given(repository.findActiveById(7)).willReturn(Optional.of(PLACE));
+		given(gemini.summarize(PLACE, Language.ZH)).willReturn(generated("炭火焼肉のお店です。"));
+
+		// when & then
+		assertThat(service.summary(7, Language.ZH)).isEqualTo(V2PlaceSummaryResponse.none());
+	}
+
+	@Test
+	@DisplayName("영어로 쓰고 한국어 메뉴명이 섞인 요약 → 그대로 준다")
+	void keepsEnglishSummaryWithKoreanMenuName() {
+		// given
+		given(repository.findActiveById(7)).willReturn(Optional.of(PLACE));
+		given(gemini.summarize(PLACE, Language.EN)).willReturn(generated("을지갈매기 is known for grilled pork skirt (갈매기살) and soju."));
+
+		// when & then
+		assertThat(service.summary(7, Language.EN).summary()).isEqualTo("을지갈매기 is known for grilled pork skirt (갈매기살) and soju.");
+	}
+
+	@Test
+	@DisplayName("간체 중국어로 쓴 요약 → 그대로 준다")
+	void keepsChineseSummary() {
+		// given
+		given(repository.findActiveById(7)).willReturn(Optional.of(PLACE));
+		given(gemini.summarize(PLACE, Language.ZH)).willReturn(generated("这家店以炭火烤猪肉闻名，适合晚上和朋友小酌。"));
+
+		// when & then
+		assertThat(service.summary(7, Language.ZH).summary()).isEqualTo("这家店以炭火烤猪肉闻名，适合晚上和朋友小酌。");
+	}
+
+	@Test
+	@DisplayName("한국어로 쓰고 영어 단어가 섞인 요약 → 그대로 준다")
+	void keepsKoreanSummaryWithEnglishWords() {
+		// given
+		given(repository.findActiveById(7)).willReturn(Optional.of(PLACE));
+		given(gemini.summarize(PLACE, Language.KO)).willReturn(generated("을지로의 IPA와 stout를 파는 작은 바입니다."));
+
+		// when & then
+		assertThat(service.summary(7, Language.KO).summary()).isEqualTo("을지로의 IPA와 stout를 파는 작은 바입니다.");
+	}
 }
