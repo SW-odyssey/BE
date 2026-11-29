@@ -71,6 +71,12 @@ rate-limit:
     global-burst: 30
     global-per-minute: 60
 
+# FE 프록시(Cloudflare 함수)가 모든 요청에 붙여 보내는 비밀 헤더 X-Odyssey-Proxy 의 값이다. 이슈 #108
+# 이 값과 다른 헤더로 들어온 요청은 403 이고, 비어 있으면 검사하지 않는다. 운영에서만 환경변수로 넣는다
+odyssey:
+  proxy:
+    secret: ${ODYSSEY_PROXY_SECRET:}
+
 # CORS - 이 주소의 프론트엔드에서 오는 요청을 허용한다
 cors:
   allowed-origins: http://localhost:3000,https://local.hrxlou.com

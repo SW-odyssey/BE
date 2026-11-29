@@ -36,7 +36,8 @@ Docker가 실행 중이어야 합니다. `bootRun` 이 `compose.yaml` 의 postgr
 `main` 에 merge 되면 Cloud Build 가 Cloud Run(`odyssey-be`, 서울 리전)에 자동으로 배포합니다.
 
 - API 서버: https://odyssey-be-346395334988.asia-northeast3.run.app
-- API 문서: https://odyssey-be-346395334988.asia-northeast3.run.app/swagger-ui.html
+- API 문서: 운영에서는 닫혀 있습니다. 로컬에서 띄워 봅니다(위 "API 문서").
+- 운영 BE 는 FE 프록시의 비밀 헤더(`X-Odyssey-Proxy`)가 없으면 403 입니다(#108). 헬스체크만 열려 있습니다.
 - 헬스체크: https://odyssey-be-346395334988.asia-northeast3.run.app/actuator/health
 
 ## 설정 프로파일
