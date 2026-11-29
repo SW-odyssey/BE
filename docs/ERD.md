@@ -1,8 +1,8 @@
 # ERD v3 (V8)
 
 V8 당시 스키마다. 현재 추천 조회는 [추천 v2 ERD](recommendation-v2/ERD.md)를 따른다.
-V16에서 v1 시간대 점수·지표와 배치 테이블을 제거한다. 매장 적재가 사용하는 `store_badge`는 유지한다.
-적용 순서는 [#92](https://github.com/SW-odyssey/BE/issues/92)에 기록한다. V8에서 보관한 과거 점수·지표 테이블은 V17에서 지웠다.
+V16에서 v1 시간대 점수·지표와 배치 테이블을 제거했다. 적용 순서는 [#92](https://github.com/SW-odyssey/BE/issues/92)에 기록한다.
+V17에서 V8 보관 테이블과 `store_badge`를 지웠다. 공식 노포 배지는 서비스에서 쓰지 않기로 했다(#107).
 
 ```mermaid
 erDiagram
