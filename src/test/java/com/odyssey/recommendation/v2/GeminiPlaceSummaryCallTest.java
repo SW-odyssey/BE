@@ -36,9 +36,18 @@ class GeminiPlaceSummaryCallTest {
 		{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text",
 		"text":"갈매기살 전문점입니다.","annotations":[{"type":"place_citation",
 		"place_id":"places/ChIJ-target","name":"을지갈매기","url":"https://maps.google.com/?cid=1"}]}]}]}""";
+	// 실제 Gemini 가 잘못된 키에 준 본문. Google 앞단 오류는 배열로 감싼다
+	private static final String KEY_INVALID = """
+		[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.",
+		"status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",
+		"reason":"API_KEY_INVALID","domain":"googleapis.com"}]}}]""";
+	// 실제 Gemini 가 없는 모델에 준 본문. Interactions API 오류는 객체에 문자열 code 만 있다
+	private static final String MODEL_NOT_FOUND = """
+		{"error":{"message":"Model 'gemini-no-such-model' not found.","code":"not_found"}}""";
+	// 지역 제한 본문은 한국에서 재현할 수 없어, 같은 앞단 오류인 잘못된 키 형식에 메시지만 바꿨다
 	private static final String REGION_BLOCKED = """
-		{"error":{"code":400,"message":"User location is not supported for the API use.",
-		"status":"FAILED_PRECONDITION"}}""";
+		[{"error":{"code":400,"message":"User location is not supported for the API use.",
+		"status":"FAILED_PRECONDITION"}}]""";
 
 	private final List<String> requestBodies = new CopyOnWriteArrayList<>();
 	private HttpServer server;
@@ -107,6 +116,56 @@ class GeminiPlaceSummaryCallTest {
 
 		// then
 		assertThat(exception.getErrorType()).isEqualTo(CommonErrorCode.SUMMARY_UNAVAILABLE);
+	}
+
+	@Test
+	@DisplayName("200 인데 본문이 비었다 → 실패가 아니라 요약 없음")
+	void returnsNothingForEmptyBody() {
+		// when & then
+		assertThat(summarize("key", 200, "")).isEmpty();
+	}
+
+	@Test
+	@DisplayName("배열로 감싼 잘못된 키 오류 → 코드와 사유를 읽는다")
+	void readsArrayWrappedKeyError() {
+		// when & then
+		assertThat(GeminiPlaceSummary.providerFailure(JsonMapper.builder().build(), KEY_INVALID))
+			.isEqualTo(new GeminiPlaceSummary.ProviderFailure("INVALID_ARGUMENT", "API_KEY_INVALID", false));
+	}
+
+	@Test
+	@DisplayName("status 없이 code 만 있는 오류 → code 를 읽는다")
+	void readsCodeWhenStatusMissing() {
+		// when & then
+		assertThat(GeminiPlaceSummary.providerFailure(JsonMapper.builder().build(), MODEL_NOT_FOUND))
+			.isEqualTo(new GeminiPlaceSummary.ProviderFailure("not_found", null, false));
+	}
+
+	@Test
+	@DisplayName("배열로 감싼 지역 제한 오류 → 지역 제한으로 본다")
+	void detectsArrayWrappedRegionRestriction() {
+		// when & then
+		assertThat(GeminiPlaceSummary.providerFailure(JsonMapper.builder().build(), REGION_BLOCKED))
+			.isEqualTo(new GeminiPlaceSummary.ProviderFailure("FAILED_PRECONDITION", null, true));
+	}
+
+	@Test
+	@DisplayName("JSON 이 아닌 오류 본문 → 아무 값도 남기지 않는다")
+	void dropsUnreadableError() {
+		// when & then
+		assertThat(GeminiPlaceSummary.providerFailure(JsonMapper.builder().build(), "<html>500</html>"))
+			.isEqualTo(GeminiPlaceSummary.ProviderFailure.UNKNOWN);
+	}
+
+	@Test
+	@DisplayName("오류 코드에 줄바꿈이 섞였다 → 로그 줄을 꾸미지 못하게 코드를 버린다")
+	void dropsCodeWithLineBreak() {
+		// given
+		String forged = "{\"error\":{\"status\":\"BAD\\nFAKE LOG\"}}";
+
+		// when & then
+		assertThat(GeminiPlaceSummary.providerFailure(JsonMapper.builder().build(), forged))
+			.isEqualTo(GeminiPlaceSummary.ProviderFailure.UNKNOWN);
 	}
 
 	@Test

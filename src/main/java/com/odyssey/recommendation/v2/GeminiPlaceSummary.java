@@ -28,6 +28,7 @@ import com.odyssey.recommendation.v2.V2PlaceSummaryResponse.Source;
 import com.odyssey.store.StoreNames.Language;
 import com.odyssey.store.repository.StorePlaceRepository.Place;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -45,8 +46,8 @@ class GeminiPlaceSummary {
 	private static final String API_REVISION = "2026-05-20";
 	private static final Pattern REGION_RESTRICTED = Pattern.compile(
 		"(?:location|country|region) (?:is )?not (?:supported|allowed)", Pattern.CASE_INSENSITIVE);
-	// 로그에 외부 문자열을 그대로 남기지 않도록 오류 코드 모양일 때만 남긴다
-	private static final Pattern PROVIDER_CODE = Pattern.compile("[A-Z_]{1,48}");
+	// 로그에 외부 문자열을 그대로 남기지 않도록 오류 코드 모양일 때만 남긴다. Interactions API 코드는 소문자다
+	private static final Pattern PROVIDER_CODE = Pattern.compile("[A-Za-z_]{1,48}");
 
 	private final RestClient client;
 	private final JsonMapper json;
@@ -81,6 +82,11 @@ class GeminiPlaceSummary {
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(request(place, language))
 				.retrieve().body(Interaction.class);
+			if (!isCompleted(interaction)) {
+				// 200 이지만 정상 응답이 아니다. 요약 없음으로 끝나 화면으로는 실패와 구분되지 않아 로그로 남긴다
+				log.warn("Gemini 장소 요약 응답이 완료 상태가 아닙니다: status={}",
+					interaction == null ? "본문 없음" : providerCode(interaction.status()));
+			}
 			return groundedSummary(interaction, place.googlePlaceId());
 		} catch (HttpStatusCodeException e) {
 			logProviderFailure(e);
@@ -113,24 +119,51 @@ class GeminiPlaceSummary {
 		};
 	}
 
-	/** 지역 제한 여부를 남겨 실패 원인이 실행 위치인지 로그로 가린다 */
-	private static void logProviderFailure(HttpStatusCodeException e) {
-		ProviderErrorStatus error = providerError(e);
-		String code = error == null || error.status() == null || !PROVIDER_CODE.matcher(error.status()).matches()
-			? null : error.status();
-		boolean regionRestricted = error != null && error.message() != null
-			&& REGION_RESTRICTED.matcher(error.message()).find();
-		log.warn("Gemini 장소 요약 요청 실패: status={}, code={}, regionRestricted={}",
-			e.getStatusCode().value(), code, regionRestricted);
+	/** 지역 제한 여부와 오류 사유를 남겨 실패 원인이 실행 위치인지, 키인지 로그로 가린다 */
+	private void logProviderFailure(HttpStatusCodeException e) {
+		ProviderFailure failure = providerFailure(json, e.getResponseBodyAsString());
+		log.warn("Gemini 장소 요약 요청 실패: status={}, code={}, reason={}, regionRestricted={}",
+			e.getStatusCode().value(), failure.code(), failure.reason(), failure.regionRestricted());
 	}
 
-	private static ProviderErrorStatus providerError(HttpStatusCodeException e) {
+	/**
+	 * Gemini 오류 본문에서 로그에 남길 값만 꺼낸다. 형식이 두 가지다. Google 앞단에서 막은 오류(잘못된 키 등)는
+	 * 배열로 감싸고 status 와 details[].reason 을 준다. Interactions API 오류는 객체에 문자열 code 만 준다.
+	 */
+	static ProviderFailure providerFailure(JsonMapper json, String body) {
+		JsonNode root;
 		try {
-			ProviderError body = e.getResponseBodyAs(ProviderError.class);
-			return body == null ? null : body.error();
+			root = json.readTree(body);
 		} catch (RuntimeException unreadable) {
-			return null;
+			return ProviderFailure.UNKNOWN;
 		}
+		if (root == null) {
+			return ProviderFailure.UNKNOWN;
+		}
+		JsonNode error = (root.isArray() ? root.path(0) : root).path("error");
+		String code = providerCode(error.path("status"));
+		if (code == null) {
+			code = providerCode(error.path("code"));
+		}
+		String reason = error.path("details").values().stream()
+			.map(detail -> providerCode(detail.path("reason")))
+			.filter(value -> value != null)
+			.findFirst().orElse(null);
+		JsonNode message = error.path("message");
+		boolean regionRestricted = message.isString() && REGION_RESTRICTED.matcher(message.stringValue()).find();
+		return new ProviderFailure(code, reason, regionRestricted);
+	}
+
+	private static String providerCode(JsonNode node) {
+		return node.isString() ? providerCode(node.stringValue()) : null;
+	}
+
+	private static String providerCode(String value) {
+		return value != null && PROVIDER_CODE.matcher(value).matches() ? value : null;
+	}
+
+	private static boolean isCompleted(Interaction interaction) {
+		return interaction != null && "completed".equals(interaction.status());
 	}
 
 	private static BusinessException unavailable() {
@@ -144,7 +177,7 @@ class GeminiPlaceSummary {
 	 * @return 쓸 수 있는 요약. 완료되지 않았거나 글이 비었거나 이 매장 인용이 없으면 empty
 	 */
 	static Optional<V2PlaceSummaryResponse> groundedSummary(Interaction interaction, String googlePlaceId) {
-		if (interaction == null || !"completed".equals(interaction.status())) {
+		if (!isCompleted(interaction)) {
 			return Optional.empty();
 		}
 		List<Content> texts = modelTexts(interaction);
@@ -237,11 +270,8 @@ class GeminiPlaceSummary {
 	record MapsTool(String type, double latitude, double longitude) {
 	}
 
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	record ProviderError(ProviderErrorStatus error) {
-	}
-
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	record ProviderErrorStatus(String status, String message) {
+	/** 로그에 남길 Gemini 오류 값. 모양이 맞지 않는 값은 null */
+	record ProviderFailure(String code, String reason, boolean regionRestricted) {
+		static final ProviderFailure UNKNOWN = new ProviderFailure(null, null, false);
 	}
 }
