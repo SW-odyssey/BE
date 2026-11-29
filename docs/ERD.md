@@ -1,8 +1,8 @@
 # ERD v3 (V8)
 
 V8 당시 스키마다. 현재 추천 조회는 [추천 v2 ERD](recommendation-v2/ERD.md)를 따른다.
-V16에서 v1 시간대 점수·지표와 배치 테이블을 제거한다. 매장 적재가 사용하는 `store_badge`와
-V8에서 보관한 과거 점수·지표 테이블은 유지한다. 적용 순서는 [#92](https://github.com/SW-odyssey/BE/issues/92)에 기록한다.
+V16에서 v1 시간대 점수·지표와 배치 테이블을 제거했다. 적용 순서는 [#92](https://github.com/SW-odyssey/BE/issues/92)에 기록한다.
+V17에서 V8 보관 테이블과 `store_badge`를 지웠다. 공식 노포 배지는 서비스에서 쓰지 않기로 했다(#107).
 
 ```mermaid
 erDiagram
@@ -94,9 +94,8 @@ erDiagram
 ## 전환 시 보관 테이블
 
 V8은 구 CELL_SCORE, CELL_METRIC, CELL_SLOT_SCORE, CELL_SLOT_METRIC을
-각각 `*_v1_archive`로 이름만 바꿔 보관한다. 구 컬럼·키·FK·RLS는 유지되며
-새 조회나 적재는 사용하지 않는다. 월과 새 요일 구분을 복원할 수 없어 새 점수 표는 비어 있다.
-보관 표 삭제는 v3 적재 확인 후 별도 작업으로 한다.
+각각 `*_v1_archive`로 이름만 바꿔 보관했다. 월과 새 요일 구분을 복원할 수 없어 새 점수 표는 비어 있었다.
+보관 표는 V17에서 백업 없이 지웠다. 추천 v2 로 바뀐 뒤 읽는 코드와 참조가 없었다(#107).
 
 V8은 기존 매장을 비활성화한다. 백업 후 V8과 v3 적재를 한 전환 시간 안에 실행해야 하며,
 그 사이 추천은 빈 결과다. 운영 배포 전에 구 place ID 중복을 정리해야 UNIQUE 생성이 통과한다.
