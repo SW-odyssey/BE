@@ -119,10 +119,32 @@ class GeminiPlaceSummaryCallTest {
 	}
 
 	@Test
-	@DisplayName("200 인데 본문이 비었다 → 실패가 아니라 요약 없음")
-	void returnsNothingForEmptyBody() {
+	@DisplayName("완료됐지만 이 매장 인용이 없다 → 실패가 아니라 요약 없음")
+	void returnsNothingWithoutThisPlaceCitation() {
 		// when & then
-		assertThat(summarize("key", 200, "")).isEmpty();
+		assertThat(summarize("key", 200, GROUNDED.replace("ChIJ-target", "ChIJ-other"))).isEmpty();
+	}
+
+	@Test
+	@DisplayName("200 인데 생성 상태가 failed 다 → SUMMARY_UNAVAILABLE")
+	void failsWhenGenerationFailed() {
+		// when
+		BusinessException exception = catchThrowableOfType(BusinessException.class,
+			() -> summarize("key", 200, GROUNDED.replace("\"completed\"", "\"failed\"")));
+
+		// then
+		assertThat(exception.getErrorType()).isEqualTo(CommonErrorCode.SUMMARY_UNAVAILABLE);
+	}
+
+	@Test
+	@DisplayName("200 인데 본문이 비었다 → SUMMARY_UNAVAILABLE")
+	void failsForEmptyBody() {
+		// when
+		BusinessException exception = catchThrowableOfType(BusinessException.class,
+			() -> summarize("key", 200, ""));
+
+		// then
+		assertThat(exception.getErrorType()).isEqualTo(CommonErrorCode.SUMMARY_UNAVAILABLE);
 	}
 
 	@Test

@@ -68,7 +68,7 @@ class GeminiPlaceSummary {
 	 * 매장 이름·Google Place ID·좌표로 Gemini 에 요약을 요청한다.
 	 *
 	 * @return 이 매장 인용이 있는 요약. 매장을 특정하지 못했으면 empty
-	 * @throws BusinessException SUMMARY_UNAVAILABLE. 키가 없거나 Gemini 호출이 실패한 경우
+	 * @throws BusinessException SUMMARY_UNAVAILABLE. 키가 없거나, 호출이 실패했거나, 생성이 끝나지 않은 경우
 	 */
 	Optional<V2PlaceSummaryResponse> summarize(Place place, Language language) {
 		if (apiKey.isEmpty()) {
@@ -83,9 +83,10 @@ class GeminiPlaceSummary {
 				.body(request(place, language))
 				.retrieve().body(Interaction.class);
 			if (!isCompleted(interaction)) {
-				// 200 이지만 정상 응답이 아니다. 요약 없음으로 끝나 화면으로는 실패와 구분되지 않아 로그로 남긴다
+				// 200 이어도 생성이 끝나지 않았으면 실패다. 매장을 특정하지 못한 요약 없음과 응답으로 구분한다
 				log.warn("Gemini 장소 요약 응답이 완료 상태가 아닙니다: status={}",
 					interaction == null ? "본문 없음" : providerCode(interaction.status()));
+				throw unavailable();
 			}
 			return groundedSummary(interaction, place.googlePlaceId());
 		} catch (HttpStatusCodeException e) {
@@ -174,12 +175,10 @@ class GeminiPlaceSummary {
 	 * 모델 글과 그 글에 달린 Google 지도 인용을 함께 읽는다. 다른 매장 이야기를 내보내지 않도록
 	 * 인용 중 하나가 이 매장의 Google Place ID 여야 하고, 링크가 하나라도 이상하면 전부 버린다.
 	 *
-	 * @return 쓸 수 있는 요약. 완료되지 않았거나 글이 비었거나 이 매장 인용이 없으면 empty
+	 * @param interaction 생성이 끝난(completed) 응답. 끝나지 않은 응답은 호출 전에 실패로 처리한다
+	 * @return 쓸 수 있는 요약. 글이 비었거나 이 매장 인용이 없으면 empty
 	 */
 	static Optional<V2PlaceSummaryResponse> groundedSummary(Interaction interaction, String googlePlaceId) {
-		if (!isCompleted(interaction)) {
-			return Optional.empty();
-		}
 		List<Content> texts = modelTexts(interaction);
 		String summary = texts.stream().map(text -> text.text() == null ? "" : text.text()).collect(joining());
 		if (summary.isBlank()) {

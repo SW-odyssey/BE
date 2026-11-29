@@ -52,7 +52,7 @@ public class V2PlaceSummaryController {
 	@ApiResponse(responseCode = "429", description = "TOO_MANY_REQUESTS: 요청 한도 초과. "
 		+ "Retry-After(초) 뒤에 다시 시도한다. Gemini 는 부르지 않는다",
 		content = @Content(schema = @Schema(implementation = ApiResult.class)))
-	@ApiResponse(responseCode = "502", description = "SUMMARY_UNAVAILABLE: Gemini 키가 없거나 호출 실패. "
+	@ApiResponse(responseCode = "502", description = "SUMMARY_UNAVAILABLE: Gemini 키가 없거나 호출이 실패했거나 생성이 끝나지 않음. "
 		+ "화면은 요약 칸만 비운다",
 		content = @Content(schema = @Schema(implementation = ApiResult.class),
 			examples = @ExampleObject(value = """

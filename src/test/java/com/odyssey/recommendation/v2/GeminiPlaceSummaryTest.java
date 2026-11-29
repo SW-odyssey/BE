@@ -57,14 +57,4 @@ class GeminiPlaceSummaryTest {
 		// when & then
 		assertThat(GeminiPlaceSummary.groundedSummary(completed("요약입니다.", TARGET, insecure), PLACE_ID)).isEmpty();
 	}
-
-	@Test
-	@DisplayName("생성이 끝나지 않았다 → 요약을 버린다")
-	void dropsIncompleteInteraction() {
-		// given
-		Interaction failed = new Interaction("failed", completed("요약입니다.", TARGET).steps());
-
-		// when & then
-		assertThat(GeminiPlaceSummary.groundedSummary(failed, PLACE_ID)).isEmpty();
-	}
 }
