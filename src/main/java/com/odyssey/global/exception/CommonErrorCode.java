@@ -21,6 +21,9 @@ public enum CommonErrorCode implements ErrorType {
 	// 요청 한도를 넘었다. 응답의 Retry-After(초) 뒤에 다시 시도한다
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS),
 
+	// 장소 AI 요약을 만드는 Gemini 키가 없거나 호출이 실패했다. 화면은 요약 칸만 비운다
+	SUMMARY_UNAVAILABLE(HttpStatus.BAD_GATEWAY),
+
 	// 그 밖의 서버 오류
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 

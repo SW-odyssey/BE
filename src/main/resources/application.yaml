@@ -50,6 +50,10 @@ google:
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
 
+# 장소 AI 요약용 Gemini 서버 키. 없으면 요약 API 가 SUMMARY_UNAVAILABLE(502)로 끝난다
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+
 # 코스 API 요청 한도. 동작과 근거는 docs/recommendation-v2/COURSE.md 의 "요청 한도"
 # burst 만큼 연달아 보낼 수 있고, 그 뒤로는 분당 per-minute 번. client-* 는 주소별, global-* 는 서버 전체
 rate-limit:
@@ -57,6 +61,13 @@ rate-limit:
     enabled: true
     client-burst: 10
     client-per-minute: 12
+    global-burst: 30
+    global-per-minute: 60
+  # 장소 AI 요약. 상세 화면을 열 때마다 한 번 부른다. 근거는 docs/recommendation-v2/PLACE_SUMMARY.md
+  summary:
+    enabled: true
+    client-burst: 10
+    client-per-minute: 10
     global-burst: 30
     global-per-minute: 60
 
