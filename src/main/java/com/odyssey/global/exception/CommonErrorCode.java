@@ -18,6 +18,9 @@ public enum CommonErrorCode implements ErrorType {
 	// DB 조회 실패이거나, 서버가 지원하지 않는 데이터 버전을 직접 조회한 경우
 	DATA_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
 
+	// FE 프록시의 비밀 헤더가 없거나 다르다. BE 를 바로 부른 요청이다 (이슈 #108)
+	FORBIDDEN(HttpStatus.FORBIDDEN),
+
 	// 요청 한도를 넘었다. 응답의 Retry-After(초) 뒤에 다시 시도한다
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS),
 
